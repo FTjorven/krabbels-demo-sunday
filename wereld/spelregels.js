@@ -35,7 +35,8 @@ const R = {
   blok: [90, 72],    // breedte en hoogte van het blok
   balk: [260, 118],  // breedte van de balk, en hoe hoog de onderkant boven de grond hangt
   bukSchaal: 0.6,    // zo plat wordt de Krabbel als hij bukt
-  puntje: 0.78,      // grootte van Puntje
+  puntje: 1,         // grootte van Puntje
+  voorKrabbel: 220,  // zoveel px loopt Puntje voor de Krabbel uit
   INKT: "#24367e",
 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -236,7 +237,7 @@ export function maakSpel({ wereld, L, krijt, spawnX, status }) {
   // waar Puntje heen wil (zoals puntjeTarget in het Femto-spel)
   function doel(S) {
     const hop = Math.abs(Math.sin(G.t * 6)) * 16;
-    let T = { x: S.x + 120 * (S.face || 1), y: S.y - 6 - hop, ang: 0, pose: "wave", sq: 1, mirror: S.face < 0 ? -1 : 1 };
+    let T = { x: S.x + R.voorKrabbel * (S.face || 1), y: S.y - 6 - hop, ang: 0, pose: "wave", sq: 1, mirror: S.face < 0 ? -1 : 1 };
     const net = obs.find((o) => o.afT > 0 && G.t - o.afT < 1.1);
     if (net) { // net af: juichen op het einde van de lijn (of achter het blok / de balk)
       const e = net.t === "ladder" ? [net.ladder.x, net.ladder.boven] : net.lijnen.length ? L[net.lijnen[0]][L[net.lijnen[0]].length - 1] : [net.x1 + 60, net.y];
@@ -260,6 +261,7 @@ export function maakSpel({ wereld, L, krijt, spawnX, status }) {
   }
 
   function tekenPuntje(ctx, S, dt) {
+    G.dt = dt;
     if (!G.aan || S.eind) return;
     const T = doel(S), P = G.P;
     if (P.x === null || dt > 0.5) Object.assign(P, T);
@@ -273,7 +275,7 @@ export function maakSpel({ wereld, L, krijt, spawnX, status }) {
     ctx.restore();
   }
 
-  // de tekstballon boven de Krabbel: het silhouet doet de beweging voor, geen tekst. Bij brug, helling en
+  // de tekstballon boven Puntje: het silhouet doet de beweging voor, geen tekst. Bij brug, helling en
   // ladder loopt er een oranje rand rond terwijl je de beweging vasthoudt.
   const BAL = { s: 0.8, tip: [45, 255], midden: [153, 115], voet: 186 }; // in px van tekstballon.svg (300 × 280)
   function tekenBallon(ctx, S) {
@@ -282,9 +284,17 @@ export function maakSpel({ wereld, L, krijt, spawnX, status }) {
     if (o.ballonT < 0) o.ballonT = G.t;
     const u = G.t - o.ballonT, pop = u > 1 ? 1 : 1 - Math.exp(-7 * u) * Math.cos(11 * u); // plopt open
     const wacht = G.wachtOp === o, wieg = wacht ? Math.sin(G.t * 3) * 0.03 : 0;
-    const kop = S.y - 150 * (1 - G.buk * (1 - R.bukSchaal)); // ongeveer de bovenkant van de Krabbel
+    // het staartje wijst naar het hoofd van Puntje; de ballon volgt hem zacht (hij hupt en tekent)
+    if (G.P.x === null) return;
+    const doelX = G.P.x + 12, doelY = G.P.y - 165 * R.puntje;
+    if (!G.bal || u === 0) G.bal = { x: doelX, y: doelY };
+    const a = 1 - Math.exp(-G.dt * 7);
+    G.bal.x += (doelX - G.bal.x) * a; G.bal.y += (doelY - G.bal.y) * a;
+    // geen plek rechts van Puntje (rand van het beeld)? dan gespiegeld, links van hem
+    const breed = (300 - BAL.tip[0]) * BAL.s, randRechts = (S.cam ? S.cam.x : -1e9) + 1920 - 16;
+    G.balKant = G.bal.x + breed > randRechts ? -1 : G.bal.x - breed < randRechts - 1920 + 32 ? 1 : G.balKant || 1;
     ctx.save();
-    ctx.translate(S.x + 30, kop); ctx.rotate(wieg); ctx.scale(BAL.s * pop, BAL.s * pop);
+    ctx.translate(G.bal.x, G.bal.y); ctx.rotate(wieg); ctx.scale(BAL.s * pop * G.balKant, BAL.s * pop);
     ctx.translate(-BAL.tip[0], -BAL.tip[1]);
     ctx.drawImage(ballonBeeld, 0, 0, 300, 280);
     const soort = o.t === "ladder" ? "ladder" : o.t === "springen" ? "springen" : o.t === "bukken" ? "bukken" : o.hoek > 8 ? "op" : o.hoek < -8 ? "af" : "brug";
