@@ -1,0 +1,38 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #1b1b22; overflow: hidden; font-family: "Fredoka", ui-rounded, system-ui, sans-serif; }
+/* het beeld (16:9) vult altijd het hele scherm; wat niet past valt boven/onder of links/rechts weg */
+#stage { position: absolute; left: 50%; top: 50%; width: max(100vw, 177.78vh); height: max(56.25vw, 100vh); transform: translate(-50%, -50%); background: #000; }
+#stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#c3d, #c3dlaag { display: none; }
+#c3dlaag { pointer-events: none; }
+/* knoppen en HUD hangen aan het echte scherm, niet aan het beeld (dat kan groter zijn dan het scherm) */
+#hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+.knoppen { position: absolute; bottom: 14px; right: 14px; display: flex; gap: 8px; pointer-events: auto; }
+button {
+  font: 600 15px/1 inherit; font-family: inherit; color: #2b3f8f; background: #fffdf6; border: 2px solid #34344a;
+  border-radius: 999px; padding: 9px 16px; cursor: pointer; box-shadow: 0 3px 0 rgba(52,52,74,.35);
+}
+button.aan { background: #2b3f8f; color: #fffdf6; }
+button:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(52,52,74,.35); }
+#hint {
+  position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); font-size: 14px; color: #34344a;
+  background: rgba(255,253,246,.92); padding: 8px 16px; border-radius: 999px; border: 2px solid #34344a; white-space: nowrap;
+}
+/* spel-HUD (hud.js): voortgang in het midden, tijd rechtsboven; schaalt mee met het beeld */
+#hud svg { position: absolute; overflow: visible; }
+/* maten uit het ontwerp van 1920 × 1080, geschaald met het scherm (vw of vh, wat kleiner is) */
+#hud-voortgang { left: 50%; transform: translateX(-50%); top: min(1.04vw, 1.85vh); width: min(35.42vw, 62.96vh); height: min(6.25vw, 11.11vh); }
+#hud-tijd { right: min(.78vw, 1.39vh); top: min(.78vw, 1.39vh); width: min(19.79vw, 35.19vh); height: min(10.42vw, 18.52vh); }
+#melding {
+  position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); text-align: center; font-size: clamp(22px, 4vw, 52px);
+  color: #34344a; background: #fffdf6; border: 3px solid #34344a; border-radius: 24px; padding: 22px 34px; box-shadow: 0 8px 0 rgba(52,52,74,.3);
+}
+#melding small { display: block; font-size: .42em; margin-top: 8px; opacity: .8; }
+
+/* wit moment bij het door de deur gaan */
+#waas { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity .7s ease; }
+
+/* gameplay (spelregels.js): statusregel linksboven en een klein camerabeeld linksonder, gespiegeld zoals een spiegel */
+#status { position: absolute; left: 14px; top: 14px; max-width: 30vw; font-size: 13px; color: #fffdf6; background: rgba(36,54,126,.85); padding: 7px 12px; border-radius: 12px; }
+#spelcamera { position: absolute; left: 14px; bottom: 54px; width: min(16vw, 220px); aspect-ratio: 16 / 9; object-fit: cover; transform: scaleX(-1); border: 3px solid #24367e; border-radius: 12px; opacity: 0; transition: opacity .3s; background: #000; }
+#spelcamera.aan { opacity: .9; }

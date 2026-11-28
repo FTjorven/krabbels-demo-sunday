@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Krabbels demo</title>
+  <style>
+    :root { --navy: #24367e; --creme: #fdefd4; --blauw: #5398ff; --papier: #fffdf6; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: var(--blauw); color: var(--navy); font: 17px/1.5 Fredoka, ui-rounded, system-ui, -apple-system, "Segoe UI", sans-serif; display: grid; place-items: center; padding: 32px 16px; }
+    main { width: min(760px, 100%); }
+    h1 { margin: 0 0 6px; font-size: 40px; color: var(--papier); }
+    .sub { margin: 0 0 26px; color: var(--papier); opacity: .9; }
+    .kaarten { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; }
+    a.kaart { display: block; text-decoration: none; color: var(--navy); background: var(--creme); border: 4px solid var(--navy); border-radius: 26px; padding: 22px 24px; box-shadow: 6px 8px 0 rgba(14, 19, 45, .45); transition: transform .15s; }
+    a.kaart:hover { transform: translateY(-3px) rotate(-.6deg); }
+    a.kaart b { display: block; font-size: 26px; }
+    ol { background: var(--papier); border-radius: 20px; padding: 18px 22px 18px 44px; margin: 26px 0 0; }
+    li { margin: 4px 0; }
+    kbd { font: 600 14px ui-monospace, monospace; background: var(--creme); border: 2px solid var(--navy); border-radius: 6px; padding: 0 6px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Krabbels</h1>
+    <p class="sub">Teken je Krabbel op de iPad en speel ermee in de wereld.</p>
+    <div class="kaarten">
+      <a class="kaart" href="ipad/" target="krabbels-ipad"><b>iPad</b>Teken je Krabbel en verstuur hem</a>
+      <a class="kaart" href="wereld/" target="krabbels-wereld"><b>Wereld</b>Het spel: de Krabbel loopt, jij beweegt, Puntje tekent</a>
+    </div>
+    <ol>
+      <li>Open <b>Wereld</b> en <b>iPad</b> in twee tabbladen van dezelfde browser (de knoppen hierboven doen dat).</li>
+      <li>Teken op de iPad-pagina, kies benen en stickers en verstuur: je Krabbel verschijnt in de wereld.</li>
+      <li>Sta voor de webcam en doe de beweging uit de ballon, of test met de toetsen:
+        <kbd>B</kbd> armen wijd · <kbd>L</kbd> armen omhoog · <kbd>K</kbd> bukken (ingedrukt houden) · <kbd>J</kbd> springen.</li>
+      <li>Andere toetsen in de wereld: <kbd>M</kbd> zelf lopen · <kbd>V</kbd> 2D/3D · <kbd>1</kbd>–<kbd>5</kbd> level · <kbd>R</kbd> opnieuw.</li>
+    </ol>
+  </main>
+</body>
+</html>
