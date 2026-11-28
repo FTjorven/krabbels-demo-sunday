@@ -390,7 +390,7 @@ function draw2D() {
     ctx.restore();
   }
   // het silhouet van de speler, achter de voorgrond (zo staat het "in" de wereld)
-  if (!S.overview) spel.tekenAchtergrond(ctx, cx + viewW / 2, 1.0);
+  if (!S.overview) spel.tekenAchtergrond(ctx, cx + viewW / 2, 1.6); // ~800 px hoog: van het middel af altijd boven de voorgrond
   // voorgrond
   blok.forEach((t, i) => { if (inBeeld(i * SCHERM, SCHERM)) ctx.drawImage(t, i * SCHERM, 0); });
   if (inBeeld(0, SCHERM)) ctx.drawImage(PLATEN.logo[wiggle()], PLATEN.logoPlek.x, PLATEN.logoPlek.y); // zelfde wiggle als de Krabbel
@@ -408,12 +408,44 @@ function draw2D() {
   spel.tekenBallon(ctx, S);
 }
 
+// De laag boven het 3D-beeld. Alles staat op de diepte van het volgende obstakel (de modellen van brug en
+// ladder staan iets naar voren), via de 3D-camera omgerekend: een vlak op vaste diepte = schalen + schuiven.
+function opDiepte(z) {
+  const [ax, ay] = r3d.naarScherm(0, 0, z), [bx] = r3d.naarScherm(1000, 0, z), [, cy] = r3d.naarScherm(0, 1000, z);
+  return [(bx - ax) / 1000, (cy - ay) / 1000, ax, ay]; // schaal x, schaal y, verschuiving
+}
+// het silhouet voor 3D: hetzelfde als in 2D, op een doek van één scherm (halve resolutie), dat game3d.js als vlak
+// achter het speelvlak zet
+const silDoek = Object.assign(document.createElement("canvas"), { width: 960, height: 540 }), silCtx = silDoek.getContext("2d");
+function tekenSilhouet3d() {
+  if (S.overview || S.eind || !spel.aan) return null;
+  silCtx.setTransform(1, 0, 0, 1, 0, 0);
+  silCtx.clearRect(0, 0, 960, 540);
+  silCtx.setTransform(0.5, 0, 0, 0.5, -S.cam.x * 0.5, 0);
+  spel.tekenAchtergrond(silCtx, S.cam.x + 960, 1.6);
+  return silDoek;
+}
 function teken3dLaag() {
   lctx.setTransform(1, 0, 0, 1, 0, 0);
   lctx.clearRect(0, 0, laag.width, laag.height);
   if (S.overview || S.eind || !spel.aan) return;
-  lctx.setTransform(1, 0, 0, 1, -S.cam.x, 0);
   const inBeeld = (x, w) => x < S.cam.x + 1920 && x + w > S.cam.x;
+  // het sjabloon (stippellijn) van wat nog niet getekend is, precies op het model
+  for (const o of spel.tekeningen()) {
+    if (o.f >= 1) continue;
+    const [sx, sy, ox, oy] = opDiepte(r3d.diepte(o.soort, o.idx));
+    lctx.save();
+    lctx.setTransform(sx, 0, 0, sy, ox, oy);
+    lctx.beginPath(); // alleen het stuk dat Puntje nog niet getekend heeft
+    if (o.t === "ladder") { const top = Math.min(...o.lijnen.flatMap((k) => LIJNEN[k].map((p) => p[1]))) - 30, bodem = Math.max(...o.lijnen.flatMap((k) => LIJNEN[k].map((p) => p[1]))) + 30; lctx.rect(o.x0 - 100, top + o.f * (bodem - top), o.x1 - o.x0 + 200, 2000); }
+    else lctx.rect(o.x0 + o.f * (o.x1 - o.x0), -1000, 4000, 4000);
+    lctx.clip();
+    for (const k of o.lijnen) { const s = GIDSEN[k]; if (inBeeld(s.x, s.beeld.width)) lctx.drawImage(s.beeld, s.x, s.y); }
+    lctx.restore();
+  }
+  // Puntje, de ballon en de balk op de diepte van het volgende obstakel
+  const o = spel.volgendeTekening(S), [sx, sy, ox, oy] = opDiepte(o ? r3d.diepte(o.soort, o.idx) : 0);
+  lctx.setTransform(sx, 0, 0, sy, ox, oy);
   spel.tekenObstakels(lctx, inBeeld);
   spel.tekenPuntje(lctx, S, laatsteDt);
   spel.tekenBallon(lctx, S);
@@ -486,7 +518,7 @@ function frame(now) {
   else if (r3d) {
     S.bukSchaal = spel.bukSchaal;
     r3d.zetTekeningen((soort, i) => spel.voortgang3d(soort, i));
-    r3d.render(S, sprNu, wiggle());
+    r3d.render(S, sprNu, wiggle(), tekenSilhouet3d());
     teken3dLaag();
   }
   requestAnimationFrame(frame);

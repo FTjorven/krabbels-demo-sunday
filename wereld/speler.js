@@ -37,7 +37,7 @@ function uitLichaam(b, lift) {
 }
 
 export function maakSpeler(sil) {
-  const teken = sil.maakBuffer({ res: 0.5, blur: false }); // groot en op de achtergrond: halve scherpte volstaat
+  const teken = sil.maakBuffer({ res: 0.3, blur: false }); // groot en op de achtergrond: lage scherpte volstaat
   let nu = { ...STAND }, laat = { ...STAND }, vorigeLift = 0, rek = 0, springT = -1, adem = 0;
 
   // invoer: { lichaam, lift, sim: { verbinden, ladder, bukken }, sprong (true op het moment van een sprong), hoek }
@@ -78,7 +78,7 @@ export function maakSpeler(sil) {
     stretch: rek,
   });
   function tekenSpeler(g, t, cx, gy, k) {
-    return teken(g, Math.floor(t * sil.FPS), pose, cx, gy, k);
+    return teken(g, Math.floor(t * 10), pose, cx, gy, k); // 10 beelden per seconde (groot = duur om te tekenen)
   }
   return { update, teken: tekenSpeler };
 }

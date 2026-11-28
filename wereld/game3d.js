@@ -69,15 +69,16 @@ export async function create({ canvas, wereld, platen, spriteSize }) {
   const [tutorial, gidsen] = await Promise.all([laad("voorgrond_levelfinal"), laad("gidsen_levelfinal")]);
   tutorial.traverse((o) => { if (o.isMesh) snij(o.material, 2); });
   speel.add(tutorial, gidsen);
-  // De tekeningen (brug, helling, ladder) komen pas tevoorschijn als Puntje ze tekent (spelregels.js):
-  // elk model krijgt een knipvlak dat meeschuift (brug/helling van links naar rechts, ladder van boven naar onder).
+  // De modellen van brug, helling en ladder zijn de GETEKENDE lijn (krijt). Ze komen pas tevoorschijn zoals
+  // Puntje tekent: een knipvlak schuift mee (brug/helling van links naar rechts, ladder van boven naar onder).
+  // Het sjabloon (stippellijn) voor het nog niet getekende stuk tekent game.js op de laag erboven, op dezelfde
+  // diepte (naarScherm + diepte hieronder), zodat het precies samenvalt met het model.
   renderer.localClippingEnabled = true;
   const tekeningen = { brug: [], helling: [], ladder: [] };
   gidsen.traverse((o) => {
     const m = /^gids_(brug|helling|ladder)_\d+$/.exec(o.name);
     if (!m) return;
-    const box = new THREE.Box3().setFromObject(o), vlak = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 1e9);
-    if (m[1] === "ladder") vlak.normal.set(0, 1, 0);
+    const box = new THREE.Box3().setFromObject(o), vlak = new THREE.Plane(new THREE.Vector3(m[1] === "ladder" ? 0 : -1, m[1] === "ladder" ? 1 : 0, 0), 1e9);
     o.traverse((d) => { if (d.isMesh) { d.material = d.material.clone(); d.material.clippingPlanes = [vlak]; } });
     tekeningen[m[1]].push({ box, vlak });
   });
@@ -86,9 +87,16 @@ export async function create({ canvas, wereld, platen, spriteSize }) {
   function zetTekeningen(f) {
     for (const soort in tekeningen) tekeningen[soort].forEach(({ box, vlak }, i) => {
       const v = Math.max(0, Math.min(1, f(soort, i)));
-      if (soort === "ladder") { const c = v >= 1 ? -1e9 : v <= 0 ? 1e9 : box.max.y - v * (box.max.y - box.min.y); vlak.constant = -c; } // houdt y >= c
-      else vlak.constant = v >= 1 ? 1e9 : v <= 0 ? -1e9 : box.min.x + v * (box.max.x - box.min.x);
+      if (soort === "ladder") vlak.constant = -(v >= 1 ? -1e9 : v <= 0 ? 1e9 : box.max.y - v * (box.max.y - box.min.y)); // houdt y >= ...
+      else vlak.constant = v >= 1 ? 1e9 : v <= 0 ? -1e9 : box.min.x + v * (box.max.x - box.min.x);                       // houdt x <= ...
     });
+  }
+  // de voorkant (z) van een tekening, en een wereldpunt (x, y zoals in 2D, diepte z) op de laag van 1920 × 1080
+  const diepte = (soort, i) => tekeningen[soort]?.[i]?.box.max.z ?? 0;
+  const v3 = new THREE.Vector3();
+  function naarScherm(x, y, z) {
+    v3.set(x, Y3(y), z).project(camera);
+    return [((v3.x + 1) / 2) * 1920, ((1 - v3.y) / 2) * 1080];
   }
 
   // de levels: grond, gras, water, ravijnen en het voorgronddecor (laag 6 en 7: rotsjes, potloden, deur)
@@ -260,7 +268,14 @@ export async function create({ canvas, wereld, platen, spriteSize }) {
       renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
     }
   }
-  function render(S, spriteCanvas, wiggle = 0) {
+  // Het silhouet van de speler (spelregels.js) op een vlak van één scherm groot op z = 0: daar valt 3D precies
+  // samen met 2D. Getekend na de achtergrondlagen en vóór het speelvlak, dus achter de voorgrond, zoals in 2D.
+  const silScene = new THREE.Scene(), silTex = new THREE.CanvasTexture(document.createElement("canvas"));
+  silTex.colorSpace = THREE.SRGBColorSpace;
+  const silVlak = new THREE.Mesh(new THREE.PlaneGeometry(1920, 1080), new THREE.MeshBasicMaterial({ map: silTex, transparent: true, depthTest: false, depthWrite: false }));
+  silScene.add(silVlak);
+
+  function render(S, spriteCanvas, wiggle = 0, silhouet = null) {
     resize();
     if (spriteCanvas !== lastSprite) { spriteTex.image = spriteCanvas; spriteTex.needsUpdate = true; lastSprite = spriteCanvas; }
     logo.material.map = logoTex[wiggle];
@@ -323,6 +338,12 @@ export async function create({ canvas, wereld, platen, spriteSize }) {
       renderer.render(verte, camera);
       renderer.setScissorTest(false);
     }
+    if (silhouet && !overview) {
+      if (silTex.image !== silhouet) silTex.image = silhouet;
+      silTex.needsUpdate = true;
+      silVlak.position.set(S.cam.x + 960, 540, 0);
+      renderer.render(silScene, camera);
+    }
     renderer.setRenderTarget(doel);
     renderer.setClearColor(0x000000, 0); renderer.clear();
     renderer.render(speel, camera);
@@ -333,5 +354,5 @@ export async function create({ canvas, wereld, platen, spriteSize }) {
 
   look.set(990, 540, 0);
   resize();
-  return { render, setOverview, resize, speel, camera, achtergrond, eind, zetTekeningen };
+  return { render, setOverview, resize, speel, camera, achtergrond, eind, zetTekeningen, diepte, naarScherm };
 }

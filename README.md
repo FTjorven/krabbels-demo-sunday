@@ -29,6 +29,7 @@ opent ze meteen heeft. Met `?placeholder` speel je met de oude Krabbel.
 - **Webcam** (standaard): MediaPipe Pose, van een CDN (internet nodig).
 - **Femto Bolt**: `wereld/?bron=femto` (de brug moet draaien op `ws://localhost:8765`).
 - **Toetsen**: `B` armen wijd, `L` armen omhoog, `K` bukken (ingedrukt houden), `J` springen.
+- Springen en bukken gebeuren op de plekken met twee losse ankers: over het blok of de potloden, onder het potlood aan touwen.
 - `?geencamera` start zonder webcam, `?handmatig` zonder automatische piloot (`M` wisselt).
 - `?level=3` start bij level 3 (ook met `&3d`).
 

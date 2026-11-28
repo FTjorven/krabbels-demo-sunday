@@ -21,8 +21,16 @@ import { tekenGids } from "./wereld.js";
 const silhouet = maakSilhouet(); // de animaties van silhouet-lab-2, blauw gevuld (ballon + achtergrond)
 const ballonBeeld = Object.assign(new Image(), { src: "assets/spel/ballon.png" }); // design/tekstballon.svg, 2x
 // waar de blokken (springen) en balken (bukken) staan: op vlakke stukken, ver van de bruggen en ladders
-const SPRONGEN = [9300, 12850, 15750];
-const BUKKEN = [11650, 13650, 16300]; // niet bij 11000: daar hangt al het potlood aan touwen (decor)
+// De plekken staan in de wereld al klaar: telkens twee losse ankers (300 px uit elkaar) rond een stuk decor.
+// Springen: over het witte blok (tutorial) of de staande potloden. Bukken: onder het potlood aan touwen.
+// eigenBalk: daar staat nog niets in het decor, dus tekenen we zelf een balk (tutorial).
+const SPRING_BUK = [
+  { t: "springen", x0: 5100, x1: 5400 }, { t: "bukken", x0: 5970, x1: 6270, eigenBalk: true },  // tutorial
+  { t: "springen", x0: 8970, x1: 9270 },   // level 1: potloden
+  { t: "bukken", x0: 10890, x1: 11190 },   // level 2: potlood aan touwen
+  { t: "springen", x0: 12810, x1: 13110 }, // level 3: potloden
+  { t: "bukken", x0: 15930, x1: 16230 },   // level 5: potlood aan touwen
+];
 
 const params = new URLSearchParams(location.search);
 const R = {
@@ -31,9 +39,10 @@ const R = {
   stopLadder: 150,   // ... en voor een ladder
   hoekTol: 22,       // graden: zo dicht moet de lijn van je armen bij de lijn van de brug liggen
   vasthouden: { verbinden: 1.4, ladder: 1.8, springen: 1, bukken: 1 }, // s: zo lang houd je de beweging vast (= zo lang tekent Puntje)
-  stopBlok: 200,     // zoveel px voor het midden van een blok wacht de Krabbel op je sprong
-  blok: [90, 72],    // breedte en hoogte van het blok
-  balk: [260, 118],  // breedte van de balk, en hoe hoog de onderkant boven de grond hangt
+  stopSprong: 160,   // zoveel px voor het eerste anker wacht de Krabbel op je sprong
+  afzet: 90,         // ... en zoveel px ervoor zet hij af
+  stopBuk: 80,       // zoveel px voor het eerste anker wacht hij tot je bukt
+  balk: [260, 118],  // de eigen balk (tutorial): breedte, en hoe hoog de onderkant boven de grond hangt
   bukSchaal: 0.6,    // zo plat wordt de Krabbel als hij bukt
   puntje: 1,         // grootte van Puntje
   voorKrabbel: 220,  // zoveel px loopt Puntje voor de Krabbel uit
@@ -64,8 +73,10 @@ export function maakSpel({ wereld, L, krijt, spawnX, status }) {
   wereld.hellingen.forEach(([ax, ay, bx, by], idx) => obs.push({ t: "verbinden", soort: "helling", idx, lijnen: [i++], x0: ax, x1: bx, hoek: deg(Math.atan2(ay - by, bx - ax)) }));
   wereld.ladders.forEach((l, idx) => { obs.push({ t: "ladder", soort: "ladder", idx, lijnen: [i, i + 1, i + 2, i + 3, i + 4, i + 5], x0: l.x - 70, x1: l.x + 70, ladder: l }); i += 6; });
   const grondOp = (x) => (wereld.vlakken.find((v) => x >= v.x0 && x <= v.x1) || { y: 735 }).y;
-  for (const x of SPRONGEN) obs.push({ t: "springen", x, y: grondOp(x), lijnen: [], x0: x - R.blok[0] / 2, x1: x + R.blok[0] / 2, stop: x - R.stopBlok, hoek: 0 });
-  for (const x of BUKKEN) obs.push({ t: "bukken", x, y: grondOp(x), lijnen: [], x0: x - R.balk[0] / 2, x1: x + R.balk[0] / 2, stop: x - R.balk[0] / 2 - 80, hoek: 0 });
+  for (const s of SPRING_BUK) {
+    const x = (s.x0 + s.x1) / 2;
+    obs.push({ ...s, x, y: grondOp(s.x0), lijnen: [], stop: s.x0 - (s.t === "springen" ? R.stopSprong : R.stopBuk), hoek: 0 });
+  }
   obs.sort((a, b) => a.x0 - b.x0);
   for (const o of obs) {
     o.lens = o.lijnen.map((k) => lengte(L[k]));
@@ -152,8 +163,11 @@ export function maakSpel({ wereld, L, krijt, spawnX, status }) {
     G.sprong = sprongAt > G.sprongGezien;
     if (G.sprong) G.sprongGezien = sprongAt;
     const o0 = volgende(S);
-    // het silhouet staat zo dat zijn middel ongeveer op de hoogte van de Krabbel is (schuift mee bij een ladder)
-    const voetDoel = Math.min(1080, (S.eind ? 900 : S.y) + 300);
+    // het silhouet staat zo dat het van het middel af boven de HOOGSTE grond in beeld uitkomt (dus nooit
+    // helemaal achter een hoog stuk voorgrond verdwijnt); het schuift mee als het beeld doorschuift
+    const camX = S.cam ? S.cam.x : S.x - 960;
+    const hoogste = Math.min(...wereld.vlakken.filter((v) => v.x1 > camX && v.x0 < camX + 1920).map((v) => v.y), S.y);
+    const voetDoel = (S.eind ? 900 : hoogste) + 380;
     G.voetY = G.voetY == null ? voetDoel : G.voetY + (voetDoel - G.voetY) * Math.min(1, dt * 2.5);
     achtergrond.update(dt, {
       lichaam: speler().present ? speler().body : null, lift: speler().present ? Math.max(0, speler().lift) * 260 : 0,
@@ -198,8 +212,8 @@ export function maakSpel({ wereld, L, krijt, spawnX, status }) {
     }
     if (o && o.t === "springen" && o.go) { // springen: doorlopen en bij het blok de sprong inzetten
       k.ArrowRight = true;
-      if (!o.gesprongen && S.onGround && S.x >= o.x0 - 95) { o.gesprongen = true; G.springTot = G.t + 0.25; }
-      if (o.gesprongen && !S.onGround) k.traag = 0.75; // iets sneller in de lucht, zodat hij er zeker over komt
+      if (!o.gesprongen && S.onGround && S.x >= o.x0 - R.afzet) { o.gesprongen = true; G.springTot = G.t + 0.25; }
+      if (o.gesprongen && !S.onGround) k.traag = 1; // op volle snelheid in de lucht, zodat hij over het decor komt
       if (G.t < G.springTot) k.Space = true;
       return k;
     }
@@ -309,17 +323,6 @@ export function maakSpel({ wereld, L, krijt, spawnX, status }) {
   }
 
   // ---------------------------------------------------------------- blokken en balken (papier, zoals de wereld)
-  const blokBeeld = (() => {
-    const [w, h] = R.blok, c = Object.assign(document.createElement("canvas"), { width: w + 40, height: h + 40 }), g = c.getContext("2d");
-    g.translate(20, 14);
-    g.shadowColor = "rgba(0,0,0,.28)"; g.shadowBlur = 10; g.shadowOffsetY = 5;
-    g.fillStyle = "#c98f55"; g.beginPath(); g.roundRect(0, 0, w, h, 10); g.fill();
-    g.shadowColor = "transparent";
-    g.fillStyle = "#e0ab72"; g.beginPath(); g.roundRect(0, 0, w, 16, [10, 10, 0, 0]); g.fill(); // lichte bovenkant
-    g.strokeStyle = "rgba(120,72,30,.45)"; g.lineWidth = 4; g.lineCap = "round";
-    for (let i = 0; i < 5; i++) { g.beginPath(); g.moveTo(10 + i * 18, h - 10); g.lineTo(22 + i * 18, 24); g.stroke(); } // arcering
-    return c;
-  })();
   const balkBeeld = (() => {
     const [w] = R.balk, c = Object.assign(document.createElement("canvas"), { width: w + 40, height: 64 }), g = c.getContext("2d");
     g.translate(20, 12);
@@ -332,12 +335,11 @@ export function maakSpel({ wereld, L, krijt, spawnX, status }) {
   const touwen = new Map(); // per balk de twee touwen (stippelstrookjes zoals het potlood aan touwen in level 2)
   function tekenObstakels(ctx, inBeeld) {
     for (const o of obs) {
-      if (o.t === "springen" && inBeeld(o.x0 - 20, R.blok[0] + 40)) ctx.drawImage(blokBeeld, o.x0 - 20, o.y - R.blok[1] - 14);
-      if (o.t === "bukken" && inBeeld(o.x0 - 20, R.balk[0] + 40)) {
-        const onder = o.y - R.balk[1], boven = onder - 34;
-        if (!touwen.has(o)) touwen.set(o, [o.x0 + 34, o.x1 - 34].map((x, i) => tekenGids([[x, -40], [x, boven + 10]], 71 + i * 13, false)));
+      if (o.t === "bukken" && o.eigenBalk && inBeeld(o.x0 - 20, R.balk[0] + 40)) {
+        const bx = o.x - R.balk[0] / 2, onder = o.y - R.balk[1], boven = onder - 34;
+        if (!touwen.has(o)) touwen.set(o, [bx + 34, bx + R.balk[0] - 34].map((x, i) => tekenGids([[x, -40], [x, boven + 10]], 71 + i * 13, false)));
         for (const s of touwen.get(o)) ctx.drawImage(s.beeld, s.x, s.y);
-        ctx.drawImage(balkBeeld, o.x0 - 20, boven - 12);
+        ctx.drawImage(balkBeeld, bx - 20, boven - 12);
       }
     }
   }
@@ -380,6 +382,12 @@ export function maakSpel({ wereld, L, krijt, spawnX, status }) {
     get aan() { return G.aan; },
     get wacht() { return !!G.wachtOp; },
     get bukSchaal() { return 1 - G.buk * (1 - R.bukSchaal); }, // hoogte van de Krabbel (1 = rechtop)
+    // 3D: de tekeningen (brug, helling, ladder) met hoe ver ze getekend zijn, en de eerstvolgende
+    tekeningen() {
+      return obs.filter((o) => o.soort).map((o) => ({ t: o.t, soort: o.soort, idx: o.idx, lijnen: o.lijnen, x0: o.x0, x1: o.x1,
+        f: !G.aan || o.af ? 1 : clamp(o.match / R.vasthouden[o.t], 0, 1) }));
+    },
+    volgendeTekening(S) { const o = volgende(S); return o && o.soort && o.stop - S.x < 900 ? o : null; },
     // 3D: hoeveel van een tekening er al staat (game3d.js knipt het model zo ver af)
     voortgang3d(soort, idx) {
       if (!G.aan) return 1;
